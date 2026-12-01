@@ -63,7 +63,7 @@ Use the GetPortals tool to choose the portalId when more than one instance is ru
             return $@"Open the TIA Portal project.
 
 Common parameter values:
-- path: the full path to the project file (.ap19, .ap20, .ap21, etc.) or local session file (.als19, .als20, .als21, etc.).
+- path: the full path to the project file (.ap19, .ap20, .ap21 or .ap21_1, for example) or local session file (.als19, .als20, .als21, etc.).
 
 Use the OpenProject tool with this parameter:
 - path: {path}";

@@ -21,6 +21,8 @@ namespace TiaMcpServer.Siemens
 
         public TiaPortal TiaPortal { get; }
 
+        public Version? PortalVersion { get; }
+
         public ProjectBase? Project { get; set; }
 
         public LocalSession? Session { get; set; }
@@ -40,6 +42,7 @@ namespace TiaMcpServer.Siemens
         {
             Id = id;
             TiaPortal = tiaPortal;
+            PortalVersion = PortalRuntimeVersion.Read(tiaPortal);
 
             // Raised when this client detaches and when the TIA Portal process goes away.
             TiaPortal.Disposed += (sender, args) => IsDisposed = true;

@@ -9,7 +9,6 @@ using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using TiaMcpServer.Siemens;
@@ -164,6 +163,7 @@ namespace TiaMcpServer.ModelContextProtocol
                     {
                         Message = "TIA-Portal MCP server state retrieved",
                         PortalId = state.PortalId,
+                        PortalVersion = state.PortalVersion,
                         IsConnected = state.IsConnected,
                         Project = state.Project,
                         Session = state.Session,
@@ -294,11 +294,9 @@ namespace TiaMcpServer.ModelContextProtocol
                 // get project extension
                 string extension = Path.GetExtension(projectpath).ToLowerInvariant();
 
-                // use regex to check if extension is .ap\d+ or .als\d+
-                if (!Regex.IsMatch(extension, @"^\.ap\d+$") &&
-                    !Regex.IsMatch(extension, @"^\.als\d+$"))
+                if (!Siemens.Portal.IsLocalProjectFile(extension) && !Siemens.Portal.IsLocalSessionFile(extension))
                 {
-                    throw new McpException("Invalid project file extension. Use .apXX for projects or .alsXX for sessions, where XX=18,19,20,....");
+                    throw new McpException("Invalid project file extension. Use .apXX or .ap21_1 for projects, or .alsXX for sessions.");
                 }
 
                 bool success = false;

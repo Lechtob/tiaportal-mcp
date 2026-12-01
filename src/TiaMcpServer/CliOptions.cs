@@ -1,10 +1,14 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
 
 namespace TiaMcpServer
 {
     public class CliOptions
     {
         public int? TiaMajorVersion { get; set; }
+        public string? TiaInstallation { get; set; }
+        public bool ForceHmiBlocklist { get; set; }
         public int? Logging { get; set; } // "stdio" or "http"
         public bool Doctor { get; set; } // print environment diagnostics and exit
         public bool AllowWrite { get; set; } // register the project-mutating tools
@@ -21,7 +25,12 @@ namespace TiaMcpServer
 
         public static CliOptions ParseArgs(string[] args)
         {
-            var options = new CliOptions();
+            var force = Environment.GetEnvironmentVariable("TIAMCP_FORCE_HMI_BLOCKLIST");
+            var options = new CliOptions
+            {
+                ForceHmiBlocklist = !string.IsNullOrWhiteSpace(force) && force != "0"
+                    && !string.Equals(force, "false", StringComparison.OrdinalIgnoreCase)
+            };
             for (int i = 0; i < args.Length; i++)
             {
                 switch (args[i].ToLowerInvariant())
@@ -33,6 +42,18 @@ namespace TiaMcpServer
                             options.TiaMajorVersion = v;
                             i++;
                         }
+                        break;
+
+                    case "--tia-installation":
+                        if (++i >= args.Length || !Path.IsPathRooted(args[i]) || !Directory.Exists(args[i]))
+                        {
+                            throw new ArgumentException("--tia-installation requires the absolute path of an installed TIA Portal.");
+                        }
+                        options.TiaInstallation = Path.GetFullPath(args[i]);
+                        break;
+
+                    case "--force-hmi-blocklist":
+                        options.ForceHmiBlocklist = true;
                         break;
 
                     case "-doctor":
@@ -104,6 +125,10 @@ namespace TiaMcpServer
                         break;
                 }
             }
+            if (options.TiaInstallation != null && (options.TiaMajorVersion ?? 21) < 21)
+            {
+                throw new ArgumentException("--tia-installation requires Openness Resolver 2.0 and TIA Portal V21 or newer.");
+            }
             return options;
         }
 
@@ -118,6 +143,8 @@ namespace TiaMcpServer
             return new List<KeyValuePair<string, string>>
             {
                 new("--tia-major-version", TiaMajorVersion?.ToString() ?? notSet),
+                new("--tia-installation", TiaInstallation ?? notSet),
+                new("--force-hmi-blocklist", ForceHmiBlocklist ? "true" : "false"),
                 new("--project-path", ProjectPath ?? notSet),
                 new("--software-path", SoftwarePath ?? notSet),
                 new("--export-path", ExportPath ?? notSet),

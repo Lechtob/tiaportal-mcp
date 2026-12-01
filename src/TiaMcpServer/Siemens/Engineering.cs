@@ -27,7 +27,7 @@ namespace TiaMcpServer.Siemens
                     return null;
                 }
 
-                var tiaInstallPath = GetTiaPortalInstallPath();
+                var tiaInstallPath = CliOptions.Current.TiaInstallation ?? GetTiaPortalInstallPath();
                 if (string.IsNullOrEmpty(tiaInstallPath))
                 {
                     return null;

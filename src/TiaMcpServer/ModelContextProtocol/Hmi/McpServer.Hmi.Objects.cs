@@ -58,6 +58,7 @@ namespace TiaMcpServer.ModelContextProtocol
                     Sections = summary.Sections,
                     Meta = Ok(new JsonObject
                     {
+                        ["hmiBlocklistMode"] = summary.Blocklist.ToString(),
                         ["sectionCount"] = summary.Sections.Count
                     })
                 };
@@ -100,6 +101,7 @@ namespace TiaMcpServer.ModelContextProtocol
                     Truncated = result.Truncated,
                     Meta = Ok(new JsonObject
                     {
+                        ["hmiBlocklistMode"] = result.Blocklist.ToString(),
                         ["objectCount"] = result.ObjectCount,
                         ["truncated"] = result.Truncated
                     })

@@ -91,9 +91,7 @@ namespace TiaMcpServer.Siemens
 
         public static bool IsLocalProjectFile(string projectPath)
         {
-            // Check if the path ends with '.ap\d+' using regex
-            var regex = new Regex(@"\.ap\d+$", RegexOptions.IgnoreCase);
-            return regex.IsMatch(projectPath);
+            return Regex.IsMatch(projectPath, @"\.ap(?:[0-9]+|21_1)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         }
 
         public void Dispose()
@@ -183,6 +181,7 @@ namespace TiaMcpServer.Siemens
             return new State
             {
                 PortalId = context?.Id,
+                PortalVersion = context?.PortalVersion?.ToString(),
                 IsConnected = IsConnected(),
                 Project = _project != null ? _project.Name : "-",
                 Session = _session != null ? _session.Project.Name : "-"

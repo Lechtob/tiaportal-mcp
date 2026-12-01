@@ -76,6 +76,7 @@ namespace TiaMcpServer.Siemens
                 {
                     var context = new HmiReadContext
                     {
+                        Blocklist = CurrentHmiBlocklist,
                         IncludeAttributes = includeAttributes,
                         IncludeMeta = includeMeta,
                         MaxItems = Math.Max(1, maxItems),
@@ -97,6 +98,7 @@ namespace TiaMcpServer.Siemens
                         SoftwarePath = softwarePath,
                         ObjectPath = path,
                         Node = node,
+                        Blocklist = context.Blocklist,
                         ObjectCount = HmiObjectBudget - context.Remaining,
                         Truncated = context.Truncated
                     };
@@ -109,6 +111,9 @@ namespace TiaMcpServer.Siemens
 
         private sealed class HmiReadContext
         {
+            public HmiBlocklistMode Blocklist;
+            public bool BlocksAttribute(string name) => Blocklist != HmiBlocklistMode.Inactive && HmiUnsafeAttributes.Contains(name);
+            public bool BlocksObject(object value) => Blocklist != HmiBlocklistMode.Inactive && HmiUnsafeTypes.Contains(value.GetType().Name);
             public bool IncludeAttributes;
             public bool IncludeMeta;
             public int MaxItems;
@@ -240,7 +245,7 @@ namespace TiaMcpServer.Siemens
             {
                 if (current is IEngineeringObject engineeringObject)
                 {
-                    if (IsUnsafeHmiObject(engineeringObject))
+                    if (context.BlocksObject(engineeringObject))
                     {
                         throw new PortalException(
                             PortalErrorCode.NotSupported,
@@ -256,7 +261,7 @@ namespace TiaMcpServer.Siemens
                         var attribute = engineeringObject.GetAttributeInfos()
                             .FirstOrDefault(a => a.Name.Equals(segment, StringComparison.OrdinalIgnoreCase));
 
-                        if (attribute != null && HmiUnsafeAttributes.Contains(attribute.Name))
+                        if (attribute != null && context.BlocksAttribute(attribute.Name))
                         {
                             throw new PortalException(
                                 PortalErrorCode.NotSupported,
@@ -408,7 +413,7 @@ namespace TiaMcpServer.Siemens
 
         private static string[] ChooseHmiKeyAttributes(IEngineeringObject item, HmiReadContext context)
         {
-            if (IsUnsafeHmiObject(item))
+            if (context.BlocksObject(item))
             {
                 return [];
             }
@@ -486,7 +491,7 @@ namespace TiaMcpServer.Siemens
                 Path = path
             };
 
-            if (IsUnsafeHmiObject(engineeringObject))
+            if (context.BlocksObject(engineeringObject))
             {
                 node.Error = HmiSkippedReason;
 
@@ -662,8 +667,7 @@ namespace TiaMcpServer.Siemens
         // wrong costs the user their TIA Portal session and whatever was not saved in it.
         //
         // A skipped attribute is reported in place, keyed "$skipped"; a skipped object carries the
-        // reason in its Error. Nothing here is specific to the panel type: on a device that has
-        // the option these reads would probably work, and lifting the skip there is future work.
+        // reason in its Error. The request uses the release of its attached instance for every check.
 
         /// <summary>Attribute names that are never read, whatever the type that carries them.</summary>
         private static readonly HashSet<string> HmiUnsafeAttributes = new HashSet<string>(StringComparer.Ordinal)
@@ -695,11 +699,6 @@ namespace TiaMcpServer.Siemens
         public const string HmiSkippedReason =
             "Not read: on TIA Portal V21 this read has ended the TIA Portal process, or it belongs to the same GMP and audit option as one that did.";
 
-        private static bool IsUnsafeHmiObject(object value)
-        {
-            return HmiUnsafeTypes.Contains(value.GetType().Name);
-        }
-
         /// <summary>
         /// Every attribute of an object as a JSON-safe value. An attribute whose getter throws is
         /// reported in place, keyed "$error", rather than failing the whole read.
@@ -709,7 +708,7 @@ namespace TiaMcpServer.Siemens
         {
             var result = new Dictionary<string, object?>(StringComparer.Ordinal);
 
-            if (IsUnsafeHmiObject(engineeringObject))
+            if (context.BlocksObject(engineeringObject))
             {
                 result["$skipped"] = HmiSkippedReason;
 
@@ -744,7 +743,7 @@ namespace TiaMcpServer.Siemens
                     continue;
                 }
 
-                if (HmiUnsafeAttributes.Contains(info.Name))
+                if (context.BlocksAttribute(info.Name))
                 {
                     result[info.Name] = new Dictionary<string, object?> { ["$skipped"] = HmiSkippedReason };
 
@@ -807,7 +806,7 @@ namespace TiaMcpServer.Siemens
                 ["$type"] = nested.GetType().Name
             };
 
-            if (IsUnsafeHmiObject(nested))
+            if (context.BlocksObject(nested))
             {
                 result["$skipped"] = HmiSkippedReason;
 
@@ -1016,6 +1015,8 @@ namespace TiaMcpServer.Siemens
     /// <summary>The answer of one generic HMI read.</summary>
     public class HmiReadResult
     {
+        public HmiBlocklistMode Blocklist { get; set; }
+
         public string SoftwarePath { get; set; } = string.Empty;
 
         /// <summary>The canonical form of the requested path, with keys spelled as stored.</summary>

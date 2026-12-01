@@ -27,6 +27,9 @@ namespace TiaMcpServer.Siemens
         // method when it compiles it, so the reference has to stay behind the version check in a
         // method that is not inlined. Everything else works on IEngineeringObject.
 
+        private HmiBlocklistMode CurrentHmiBlocklist =>
+            PortalRuntimeVersion.GetHmiBlocklistMode(Current?.PortalVersion, CliOptions.Current.ForceHmiBlocklist);
+
         #region hmi software
 
         /// <summary>The first TIA Portal version that ships the WinCC Unified Openness assembly.</summary>
@@ -143,6 +146,7 @@ namespace TiaMcpServer.Siemens
                     var summary = new HmiSummary
                     {
                         SoftwarePath = softwarePath,
+                        Blocklist = CurrentHmiBlocklist,
                         Name = ReadHmiText(software, "Name") ?? string.Empty,
                         TypeName = software.GetType().Name
                     };
@@ -232,6 +236,8 @@ namespace TiaMcpServer.Siemens
     /// <summary>What a WinCC Unified HMI software contains, in one object.</summary>
     public class HmiSummary
     {
+        public HmiBlocklistMode Blocklist { get; set; }
+
         public string Name { get; set; } = string.Empty;
 
         public string SoftwarePath { get; set; } = string.Empty;

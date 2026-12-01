@@ -1,4 +1,7 @@
 ﻿using Siemens.Collaboration.Net;
+using System;
+using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace TiaMcpServer.Siemens
@@ -18,7 +21,25 @@ namespace TiaMcpServer.Siemens
             TiaMajorVersion = tiaMajorVersion ?? 21; // Default to TIA Portal V21 if not specified
 
             // Initialize the Openness API with the specified TIA Portal major version
-            Api.Global.Openness().Initialize(tiaMajorVersion: tiaMajorVersion);
+            var installation = CliOptions.Current.TiaInstallation;
+            if (installation == null)
+            {
+                Api.Global.Openness().Initialize(tiaMajorVersion: tiaMajorVersion);
+                return;
+            }
+
+            var apiDirectory = Path.Combine(installation, "PublicAPI", $"V{TiaMajorVersion}", "net48");
+            if (!File.Exists(Path.Combine(apiDirectory, "Siemens.Engineering.Base.dll")))
+            {
+                throw new DirectoryNotFoundException($"The selected installation has no V{TiaMajorVersion} .NET Framework Openness API in '{apiDirectory}'.");
+            }
+
+            // The package also discovers other installations when passed a directory. Pin its selection.
+            Api.Global.Openness().Initialize(tiaPortalInstallationDirectory: new DirectoryInfo(installation),
+                engineeringAssemblySelector: candidates => candidates.FirstOrDefault(file =>
+                    string.Equals(file.DirectoryName, apiDirectory, StringComparison.OrdinalIgnoreCase))
+                    ?? throw new FileNotFoundException($"No matching Siemens assembly in '{apiDirectory}'."),
+                tiaMajorVersion: TiaMajorVersion);
         }
 
         /// <summary>

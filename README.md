@@ -25,6 +25,8 @@ A MCP server which connects to Siemens TIA Portal.
 | Argument                  | Description                                                                               |
 | ------------------------- | ----------------------------------------------------------------------------------------- |
 | `--tia-major-version <n>` | TIA Portal major version to bind against. Default `21`.                                   |
+| `--tia-installation <dir>` | Bind to the V21-compatible API in this absolute TIA installation directory. Optional.     |
+| `--force-hmi-blocklist`   | Keep the WinCC Unified GMP/audit blocklist active on every attached instance.             |
 | `--project-path <file>`   | Preset for the `path` argument of `OpenProject` / `OpenTiaProject`. See below.            |
 | `--software-path <path>`  | Preset for the `softwarePath` tool argument, e.g. `PLC_1`. See below.                     |
 | `--export-path <path>`    | Preset for the `exportPath` tool argument. See below.                                     |
@@ -489,7 +491,13 @@ project, or change user group membership.
 
 ## TIA-Portal Versions
 
-- __V21__ is the default version.
+- __V21__ is the default API version. With V21 and V21.1 side by side, use
+  `--tia-installation "C:\Program Files\Siemens\Automation\Portal V21.1"` (or the V21 directory)
+  to choose the runtime installation. Without this option the Siemens resolver selects the API.
+  `OpenProject` accepts both `.ap21` and `.ap21_1`.
+- `GetState.PortalVersion` reports the release of the attached Portal executable, or null if unknown.
+  Siemens documents `TiaPortal.GetProcesses()` as version-specific. Checking which PIDs `GetPortals`
+  lists with both releases running is pending live verification.
 - Previous versions are also supported, but must use the `--tia-major-version` argument to specify the version.
 - SIMATIC SD documents (.s7dcl/.s7res), the format `tia.json` selects for an object type, need TIA Portal V20 or
   newer for blocks (`ExportBlock`, `ExportBlocks`, `ExportPlcProgram`).
@@ -554,7 +562,12 @@ refuses to read is reported in place as `{ "$error": "..." }` instead of failing
 25 failed reads, or a TIA Portal process that has gone away, stops the read with a message naming
 the read the run began with.
 
-Some reads are never made, because on TIA Portal V21 they end the TIA Portal process instead of
+For Portal V21.0, older releases, and unknown versions, the GMP/audit blocklist is active.
+For an attached V21.1 or later it is inactive based on Siemens' reported fix. A live retest is pending.
+Start the server with `--force-hmi-blocklist` or set `TIAMCP_FORCE_HMI_BLOCKLIST=1` to enforce it.
+Both HMI read tools report `meta.hmiBlocklistMode` as `Active`, `Inactive` or `Forced`.
+
+While the blocklist is active, the reader skips operations that on TIA Portal V21.0 ended the process instead of
 throwing. The three observed cases all belong to the GMP and audit option on a Unified Basic Panel,
 which does not have that option: reading `ConfirmationType` of an HMI tag, listing the attributes of
 the runtime settings of the HMI software (TIA Portal reports that `GMPEnabled` is not supported by
@@ -566,8 +579,7 @@ and `RuntimeSettings`, and every object of the types `HmiRuntimeSetting`, `HmiAu
 `HmiAlarmAuditClass`, `HmiAuditTrail`, `HmiDiscreteAlarm` and `HmiAnalogAlarm`. Only the three cases
 above were actually observed; the rest is skipped as a precaution. A skipped attribute is reported as
 `{ "$skipped": "..." }`, a skipped object carries the reason in its `error` and is listed by
-position, and an object path into one fails with `NotSupported`. In consequence __alarms and the
-runtime settings cannot be read through `GetHmiObject` yet__; alarm classes can.
+position, and an object path into one fails with `NotSupported`. With the blocklist active, `GetHmiObject` skips alarms and runtime settings. Alarm classes remain readable.
 
 __Save the project before reading an HMI software for the first time.__ The reader touches
 attributes that the TIA Portal editors never ask for, and the list above only covers what has been

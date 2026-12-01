@@ -5,6 +5,7 @@ namespace TiaMcpServer.ModelContextProtocol
     public class ResponseState : ResponseMessage
     {
         public int? PortalId { get; set; }
+        public string? PortalVersion { get; set; }
         public bool? IsConnected { get; set; }
         public string? Project { get; set; }
         public string? Session { get; set; }
