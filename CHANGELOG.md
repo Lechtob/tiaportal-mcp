@@ -1,5 +1,30 @@
 # Change Log
 
+## [Unreleased]
+
+### Added
+
+- __WinCC Unified, first step: reading__. Two read tools open the HMI software of a Unified device, which
+  was only printed by name in the project tree so far. `GetHmiSummary` lists every composition of the HMI
+  software with its item count plus the hosting device and its type identifier. `GetHmiObject` reads any
+  object or composition by object path (`Screens/Main/ScreenItems/Button_1/EventHandlers/Tapped`) with
+  its attributes, parts and child compositions; `depth`, `attributeFilter`, `includeAttributes`, `maxItems`
+  and `includeMeta` shape the answer. It is generic on purpose: Openness has no export for Unified screens,
+  and the object model (about 50 screen item types, 89 part types, 108 enums) is too wide for a tool per
+  type, while every object describes itself through `GetAttributeInfos` and `GetCompositionInfos`. Attribute
+  values go through the new `HmiValueConverter` (multilingual texts, colors, enums, nested objects), so a
+  read cannot fail during serialization. Parts that Openness hands out as attribute values (font, script,
+  value converter) are shown inline and work as path segments. Reads of the GMP and audit option are skipped,
+  because on V21 with a Unified Basic Panel three of them end the TIA Portal process (`ConfirmationType` of an
+  HMI tag, the attribute list of the runtime settings, the attribute list of a discrete alarm), so alarms and
+  runtime settings are not readable yet; a run of failed reads or a TIA Portal process that
+  has gone away stops the read with a message naming where it began. Passwords read as `(redacted)`.
+  `CompileHmiSoftware` compiles a Unified HMI software and returns the full compiler report through
+  the compile service of its device item. All Unified type references stay behind the V19 version check in
+  methods that are not inlined. New files: `Siemens/Hmi/`, `ModelContextProtocol/Hmi/`, `Responses.Hmi.cs`.
+  New tests: `Test9HmiValueConverter`. See the README section
+  "WinCC Unified".
+
 ## [0.5.0] - 2026-11-16
 
 ### Changed

@@ -152,6 +152,8 @@ namespace TiaMcpServer
                             "'portalId' to 'Connect' and to every other tool. When a response has a 'Report' field " +
                             "(pull, push, hardware and compile tools), show it to the user verbatim as markdown tables, " +
                             "in full, before any comment: never shorten it, merge rows or leave rows out." +
+                            " Use 'GetHmiSummary', 'GetHmiObject' and 'CompileHmiSoftware' with the software path " +
+                            "on the 'HmiSoftware:' line of the project tree for WinCC Unified." +
                             (ToolDefaults.Forced.Count > 0
                                 ? " The server configuration fixes " + string.Join(", ", ToolDefaults.Forced.OrderBy(k => k, StringComparer.Ordinal)) +
                                   ": they are not arguments of the tools, are never asked for and cannot be overridden, so do not invent other folders. 'GetState' shows the values."

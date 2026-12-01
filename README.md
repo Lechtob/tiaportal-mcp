@@ -16,6 +16,8 @@ A MCP server which connects to Siemens TIA Portal.
 - Perform basic project operations from within VS Code
 - Read the full PLC software: program blocks, PLC data types, tags and constants, watch and
   force tables, external source files, and cross references
+- Read WinCC Unified HMI software - screens, screen items, HMI tags, connections, alarms - through
+  a generic object reader (see [WinCC Unified](#wincc-unified))
 - Optionally create, rename, delete, move and import project objects (see [Write mode](#write-mode))
 
 ## Command Line Arguments
@@ -101,7 +103,7 @@ To enable write mode, add the argument to your client configuration, for example
 
 ## Tools
 
-Read-only tools (71) are always available.
+Read-only tools (74) are always available.
 
 | Area                          | Tools                                                                                                                                                                                                                                            |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -115,6 +117,7 @@ Read-only tools (71) are always available.
 | Watch and force tables        | `GetWatchTables`, `GetWatchTableInfo`, `GetForceTables`, `ExportWatchTable` (one table), `ExportWatchTables` (by regex), `ExportForceTable`; always XML                                                                                          |
 | External sources              | `GetExternalSources`, `GetExternalSourceInfo`                                                                                                                                                                                                    |
 | Read source inline            | `GetXmlBlock`, `GetXmlType`, `GetSourceBlock`, `GetSourceType`, `GetDocumentsBlock`, `GetDocumentsType`                                                                                                                                          |
+| WinCC Unified HMI (V19+)      | `GetHmiSummary`, `GetHmiObject`, `CompileHmiSoftware`                                                                                                                                                                                            |
 | Cross references              | `GetCrossReferences`                                                                                                                                                                                                                             |
 | Libraries                     | `GetOpenLibraries`, `GetReferencedLibraries`                                                                                                                                                                                                     |
 | Multiuser                     | `GetMarkedObjects`, `CheckIsUpToDate`                                                                                                                                                                                                            |
@@ -515,6 +518,63 @@ A PLC data type name is unique across the whole PLC, not just within its group. 
 name that already exists into a *different* group therefore fails with "an object with the name
 ... already exists in the plc", even with `importOption: Override`; point `groupPath` at the
 group the type already lives in to replace it.
+
+## WinCC Unified
+
+`GetHmiSummary` and `GetHmiObject` read the HMI software of a WinCC Unified device, for example a
+Unified Basic or Comfort Panel. The software path is the one `GetProjectTree` shows on the line
+starting with `HmiSoftware:`, typically `HMI_1/HMI_RT_1`. `CompileHmiSoftware` compiles this path and returns the full compiler report.
+
+Openness has no export for Unified screens, so a screen can only be read by walking its objects.
+`GetHmiObject` does that generically: every Unified object describes its own attributes and child
+compositions, and the tool follows an __object path__ through them.
+
+- A path is `/`-separated and starts at the HMI software. A segment below an object names one of
+  its compositions (`Screens`, `ScreenItems`, `EventHandlers`, `Font`); a segment below a
+  composition names one of its items.
+- An item is addressed by its key: its `Name` where it has one, otherwise the `PropertyName` of a
+  dynamization, the `EventType` of an event handler (`PropertyName:EventType` for a property event
+  handler) or the culture name of a multilingual text item. Any item can also be addressed by
+  position as `[0]`.
+- Parts such as a font, the script of an event handler or the value converter of a dynamization
+  are not compositions: Openness hands them out as the value of an attribute. They are shown inline
+  with the attributes of their owner, and the attribute name works as a path segment as well.
+- Example: `Screens/Main/ScreenItems/Button_1/EventHandlers/Tapped/Script`.
+
+`depth` sets how many levels below the target are described in full. Children one level further
+come back as stubs with name, type and path, so `depth: 0` already shows what exists and how to
+address it. `attributeFilter`, `includeAttributes` and `maxItems` keep the answer small; one call
+describes at most 1500 objects and reports `truncated` beyond that. `includeMeta` adds what
+Openness reports about a node: access mode and types of each attribute, the types a composition
+can create and the actions it offers.
+
+Attribute values are converted so they always serialize: multilingual texts become an object
+keyed by culture name, colors `#RRGGBB` (or `#AARRGGBB`), enums their name. An attribute Openness
+refuses to read is reported in place as `{ "$error": "..." }` instead of failing the call. A run of
+25 failed reads, or a TIA Portal process that has gone away, stops the read with a message naming
+the read the run began with.
+
+Some reads are never made, because on TIA Portal V21 they end the TIA Portal process instead of
+throwing. The three observed cases all belong to the GMP and audit option on a Unified Basic Panel,
+which does not have that option: reading `ConfirmationType` of an HMI tag, listing the attributes of
+the runtime settings of the HMI software (TIA Portal reports that `GMPEnabled` is not supported by
+the device version, then exits), and listing the attributes of a discrete alarm, which carries the
+audit attribute `AuditClass`. The server therefore skips the whole option - the attributes
+`ConfirmationType`, `GmpRelevant`, `MandatoryCommenting`, `RequiredFunctionRights`, `GMPEnabled`,
+`IsGmpEnabled`, `GeneralESIGCommentsStrategy`, `AuditClass`, `CommentRequired`, `ConfirmationMode`
+and `RuntimeSettings`, and every object of the types `HmiRuntimeSetting`, `HmiAuditClass`,
+`HmiAlarmAuditClass`, `HmiAuditTrail`, `HmiDiscreteAlarm` and `HmiAnalogAlarm`. Only the three cases
+above were actually observed; the rest is skipped as a precaution. A skipped attribute is reported as
+`{ "$skipped": "..." }`, a skipped object carries the reason in its `error` and is listed by
+position, and an object path into one fails with `NotSupported`. In consequence __alarms and the
+runtime settings cannot be read through `GetHmiObject` yet__; alarm classes can.
+
+__Save the project before reading an HMI software for the first time.__ The reader touches
+attributes that the TIA Portal editors never ask for, and the list above only covers what has been
+seen so far. If TIA Portal exits during a read, the error names the read it happened on.
+
+Passwords are not returned: an attribute whose name contains `Password` or `Secret`, and the value
+of a connection's driver property of such a name, read as `(redacted)`.
 
 ## Known Limitations
 

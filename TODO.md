@@ -58,8 +58,11 @@ the gap is explicit rather than implied.
   come from (`GetReferencedLibraries`) is done. Still open: library contents (folders, types,
   master copies), instance counts via `FindInstances`, versioning, `UpdateProject`. Note that `CreateFrom(MasterCopy)` already exists on several compositions, so
   this would also unlock a native copy path for blocks and types.
-- [ ] __HMI__: screens, HMI tags, text lists, cycles, connections. Today `HmiTarget` and
-  `HmiSoftware` are only printed by name in the project tree.
+- [ ] __HMI__: screens, HMI tags, text lists, cycles, connections. WinCC Unified (`HmiSoftware`) can be
+  read through `GetHmiSummary` and the generic `GetHmiObject`; still open are the named read tools
+  (screens, HMI tags, alarms), the file exports and imports Openness offers (HMI tags, script modules,
+  text and graphic lists), every write operation and a JSON document per screen as a substitute for the
+  missing screen export. Classic WinCC (`HmiTarget`) is still only printed by name in the project tree.
 - [ ] __Project infrastructure__: language settings, project-wide settings, CAx import/export,
   compare (offline/online and project), multiuser server projects and check-in/check-out (listing marked objects with `GetMarkedObjects` is done; committing with `CommitChanges` and `CheckIsUpToDate` is done; marking and unmarking are still open).
 - [ ] __Watch and force table entries__: blocked on reading the required attribute names from

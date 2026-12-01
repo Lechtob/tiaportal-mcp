@@ -41,6 +41,8 @@ namespace TiaMcpServer.Test
             // Assert
             Assert.IsTrue(writeMethods.Count > 0, "The write tools must carry [WriteTool]");
             Assert.IsTrue(names.Contains(SampleReadTool), "Read tools are always registered");
+            CollectionAssert.IsSubsetOf(new[] { "GetHmiSummary", "GetHmiObject", "CompileHmiSoftware", "CompilePlcSoftware", "CompileCodeBlock" }, names);
+            Assert.IsFalse(names.Contains("CompileSoftware"), "The old compiler name must stay unregistered");
             Assert.IsFalse(names.Contains(SampleWriteTool), "A write tool must not be registered without --allow-write");
             Assert.IsFalse(names.Contains(SampleDocumentWriteTool), "A write tool must not be registered without --allow-write");
         }
